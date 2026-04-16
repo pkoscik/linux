@@ -64,6 +64,7 @@ dtb-$(CONFIG_MACH_SUN5I) += \
 	sun5i-a13-pocketbook-614-plus.dtb \
 	sun5i-a13-q8-tablet.dtb \
 	sun5i-a13-utoo-p66.dtb \
+	sun5i-a13-pocketbook-mini-515.dtb \
 	sun5i-gr8-chip-pro.dtb \
 	sun5i-gr8-evb.dtb \
 	sun5i-r8-chip.dtb
