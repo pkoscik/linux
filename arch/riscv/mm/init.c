@@ -1182,8 +1182,17 @@ asmlinkage void __init setup_vm(uintptr_t dtb_pa)
 	 * physical addresses (if the start of dram is different from the
 	 * kernel physical address start).
 	 */
+#if defined(CONFIG_XIP_KERNEL) && !defined(CONFIG_64BIT)
+	/*
+	 * The XIP text is linked at PAGE_OFFSET, so anchoring the linear
+	 * mapping there would overlap it. Anchor it at the kernel data, which
+	 * is where the RAM image begins.
+	 */
+	kernel_map.va_pa_offset = kernel_map.va_kernel_xip_data_pa_offset;
+#else
 	kernel_map.va_pa_offset = IS_ENABLED(CONFIG_64BIT) ?
 				0UL : PAGE_OFFSET - kernel_map.phys_addr;
+#endif
 
 	memory_limit = KERN_VIRT_SIZE;
 
@@ -1398,7 +1407,7 @@ static void __init setup_vm_final(void)
 	create_linear_mapping_page_table();
 
 	/* Map the kernel */
-	if (IS_ENABLED(CONFIG_64BIT))
+	if (IS_ENABLED(CONFIG_64BIT) || IS_ENABLED(CONFIG_XIP_KERNEL))
 		create_kernel_page_table(swapper_pg_dir, false);
 
 #ifdef CONFIG_KASAN
