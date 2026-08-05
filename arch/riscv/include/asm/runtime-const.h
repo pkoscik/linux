@@ -2,6 +2,14 @@
 #ifndef _ASM_RISCV_RUNTIME_CONST_H
 #define _ASM_RISCV_RUNTIME_CONST_H
 
+#ifdef CONFIG_XIP_KERNEL
+/*
+ * An XIP kernel executes from ROM, which cannot be patched at runtime.
+ * Fall back to the generic implementation, which uses plain loads.
+ */
+#include <asm-generic/runtime-const.h>
+#else
+
 #include <asm/asm.h>
 #include <asm/alternative.h>
 #include <asm/cacheflush.h>
@@ -264,5 +272,7 @@ static inline void runtime_const_fixup(void (*fn)(void *, unsigned long),
 		start++;
 	}
 }
+
+#endif /* CONFIG_XIP_KERNEL */
 
 #endif /* _ASM_RISCV_RUNTIME_CONST_H */
