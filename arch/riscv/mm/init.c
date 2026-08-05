@@ -37,6 +37,8 @@
 
 #include "../kernel/head.h"
 
+
+
 u64 new_vmalloc[NR_CPUS / sizeof(u64) + 1];
 
 struct kernel_mapping kernel_map __ro_after_init;
@@ -425,13 +427,37 @@ static inline pte_t *__meminit get_pte_virt_late(phys_addr_t pa)
 	return (pte_t *) __va(pa);
 }
 
+#ifdef CONFIG_XIP_KERNEL
+/*
+ * Pool for the early PTEs used to map the XIP ROM at page granularity. Two
+ * pages are expected to suffice (the ROM is mapped into trampoline_pg_dir and
+ * early_pg_dir, and one PTE page spans a whole PGD entry on Sv32), but two has
+ * been observed to be insufficient in practice, so the pool is oversized.
+ */
+#define EARLY_XIP_PTE_PAGES 8
+static pte_t early_xip_pte[EARLY_XIP_PTE_PAGES * PTRS_PER_PTE] __initdata __aligned(PAGE_SIZE);
+static unsigned int early_xip_pte_idx __initdata;
+
+#define early_xip_pte		((pte_t *)XIP_FIXUP(early_xip_pte))
+#define early_xip_pte_idx	(*(unsigned int *)XIP_FIXUP(&early_xip_pte_idx))
+#endif
+
 static inline phys_addr_t __init alloc_pte_early(uintptr_t va)
 {
+#ifdef CONFIG_XIP_KERNEL
+	unsigned int i = early_xip_pte_idx;
+
+	BUG_ON(i >= EARLY_XIP_PTE_PAGES);
+	early_xip_pte_idx = i + 1;
+
+	return (uintptr_t)(early_xip_pte + i * PTRS_PER_PTE);
+#else
 	/*
 	 * We only create PMD or PGD early mappings so we
 	 * should never reach here with MMU disabled.
 	 */
 	BUG();
+#endif
 }
 
 static inline phys_addr_t __init alloc_pte_fixmap(uintptr_t va)
@@ -945,13 +971,15 @@ static void __init create_kernel_page_table(pgd_t *pgdir,
 					    __always_unused bool early)
 {
 	uintptr_t va, start_va, end_va;
+	uintptr_t rom_sz = IS_ALIGNED(kernel_map.xiprom, PMD_SIZE) ?
+			   PMD_SIZE : PAGE_SIZE;
 
 	/* Map the flash resident part */
 	end_va = kernel_map.virt_addr + kernel_map.xiprom_sz;
-	for (va = kernel_map.virt_addr; va < end_va; va += PMD_SIZE)
+	for (va = kernel_map.virt_addr; va < end_va; va += rom_sz)
 		create_pgd_mapping(pgdir, va,
 				   kernel_map.xiprom + (va - kernel_map.virt_addr),
-				   PMD_SIZE, PAGE_KERNEL_EXEC);
+				   rom_sz, PAGE_KERNEL_EXEC);
 
 	/* Map the data in RAM */
 	start_va = kernel_map.virt_addr + (uintptr_t)&_sdata - (uintptr_t)&_start;
@@ -1095,6 +1123,7 @@ asmlinkage void __init setup_vm(uintptr_t dtb_pa)
 {
 	pmd_t __maybe_unused fix_bmap_spmd, fix_bmap_epmd;
 
+
 #ifdef CONFIG_RANDOMIZE_BASE
 	if (!__pi_set_nokaslr_from_cmdline(dtb_pa)) {
 		u64 kaslr_seed = __pi_get_kaslr_seed_zkr(dtb_pa);
@@ -1218,8 +1247,19 @@ asmlinkage void __init setup_vm(uintptr_t dtb_pa)
 #endif
 #else
 	/* Setup trampoline PGD */
+#ifdef CONFIG_XIP_KERNEL
+	{
+		uintptr_t va, end_va = kernel_map.virt_addr + kernel_map.xiprom_sz;
+
+		for (va = kernel_map.virt_addr; va < end_va; va += PAGE_SIZE)
+			create_pgd_mapping(trampoline_pg_dir, va,
+					   kernel_map.xiprom + (va - kernel_map.virt_addr),
+					   PAGE_SIZE, PAGE_KERNEL_EXEC);
+	}
+#else
 	create_pgd_mapping(trampoline_pg_dir, kernel_map.virt_addr,
 			   kernel_map.phys_addr, PGDIR_SIZE, PAGE_KERNEL_EXEC);
+#endif
 #endif
 
 	/*
