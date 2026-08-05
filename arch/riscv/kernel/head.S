@@ -288,17 +288,17 @@ SYM_CODE_START(_start_kernel)
 	mv a1, s1
 #endif
 
-#ifndef CONFIG_XIP_KERNEL
 	/* Clear BSS for flat non-ELF images */
 	la a3, __bss_start
+	XIP_FIXUP_OFFSET a3
 	la a4, __bss_stop
+	XIP_FIXUP_OFFSET a4
 	ble a4, a3, .Lclear_bss_done
 .Lclear_bss:
 	REG_S zero, (a3)
 	add a3, a3, RISCV_SZPTR
 	blt a3, a4, .Lclear_bss
 .Lclear_bss_done:
-#endif
 	la a2, boot_cpu_hartid
 	XIP_FIXUP_OFFSET a2
 	REG_S a0, (a2)
