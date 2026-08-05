@@ -132,9 +132,11 @@ secondary_start_sbi:
 	csrw CSR_IP, zero
 
 #ifndef CONFIG_RISCV_M_MODE
+#ifndef CONFIG_RISCV_NO_SCOUNTEREN
 	/* Enable time CSR */
 	li t0, 0x2
 	csrw CSR_SCOUNTEREN, t0
+#endif
 #endif
 
 	/* Load the global pointer */
@@ -233,9 +235,11 @@ SYM_CODE_START(_start_kernel)
 	 */
 	csrr a0, CSR_MHARTID
 #else
+#ifndef CONFIG_RISCV_NO_SCOUNTEREN
 	/* Enable time CSR */
 	li t0, 0x2
 	csrw CSR_SCOUNTEREN, t0
+#endif
 #endif /* CONFIG_RISCV_M_MODE */
 
 	/* Load the global pointer */

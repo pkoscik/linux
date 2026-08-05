@@ -1265,6 +1265,20 @@ config PHYS_RAM_BASE
 	  explicitly specified to run early relocations of read-write data
 	  from flash to RAM.
 
+config RISCV_NO_SCOUNTEREN
+	bool "Platform does not implement the scounteren CSR"
+	depends on NONPORTABLE
+	help
+	  Skip the scounteren writes in head.S on platforms that do not
+	  implement the CSR, where they would otherwise raise an illegal
+	  instruction exception before any console is available.
+
+	  scounteren only gates U-mode access to the cycle, time and instret
+	  counters, so the only effect is that userspace cannot use rdcycle
+	  and friends.
+
+	  If unsure, say N.
+
 config XIP_KERNEL
 	bool "Kernel Execute-In-Place from ROM"
 	depends on MMU && SPARSEMEM && NONPORTABLE
